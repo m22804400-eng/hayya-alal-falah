@@ -1,0 +1,52 @@
+name: Make release signing key (run once)
+
+# بيعمل مفتاح التوقيع الثابت مرة واحدة بكلمة سر عشوائية.
+# المفتاح وكلمة السر مابيتطبعوش في السجل، وبيتحطوا في ملف تحميل خاص (المستودع خاص)
+# بيتمسح لوحده بعد يوم. صاحب المستودع بيحطهم في Secrets بإيده.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-key.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Generate key (values are never printed)
+        run: |
+          set +x
+          umask 077
+          mkdir -p out
+          PASS=$(openssl rand -base64 30 | tr -dc 'A-Za-z0-9' | head -c 32)
+          keytool -genkeypair -keystore out/falah-key.jks -storetype PKCS12 -storepass "$PASS" -keypass "$PASS" \
+            -alias falah -keyalg RSA -keysize 4096 -validity 10950 \
+            -dname "CN=Hayya Ala Al-Falah, O=Hayya Ala Al-Falah, C=EG" >/dev/null 2>&1
+          base64 -w0 out/falah-key.jks > out/KEYSTORE_BASE64.txt
+          printf '%s' "$PASS" > out/KEYSTORE_PASSWORD.txt
+          printf '%s' "$PASS" > out/KEY_PASSWORD.txt
+          printf '%s' "falah" > out/KEY_ALIAS.txt
+          cat > out/README.txt <<'TXT'
+          حيّ على الفلاح — مفتاح التوقيع الثابت
+          1) احتفظ بالملف falah-key.jks وكلمة السر في مكان آمن (زي Google Drive بتاعك). لو ضاعوا، التحديثات مش هتتثبت فوق النسخة القديمة.
+          2) في GitHub: المستودع ← Settings ← Secrets and variables ← Actions ← New repository secret، واعمل 4:
+             KEYSTORE_BASE64  = محتوى الملف KEYSTORE_BASE64.txt
+             KEYSTORE_PASSWORD = محتوى KEYSTORE_PASSWORD.txt
+             KEY_ALIAS = falah
+             KEY_PASSWORD = محتوى KEY_PASSWORD.txt
+          3) امسح الملفات دي من موبايلك بعد ما تحفظ نسخة آمنة. ماتبعتهمش لأي حد.
+          TXT
+          echo "Key created. Fingerprint (public, safe to show):"
+          keytool -list -v -keystore out/falah-key.jks -storepass "$PASS" | grep -E "SHA256:" | head -1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-key-PRIVATE-delete-after-saving
+          path: out/
+          retention-days: 1

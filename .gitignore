@@ -1,0 +1,15 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+.kotlin/
+
+# مفاتيح التوقيع وكلمات المرور لا تدخل المستودع أبدًا
+*.keystore
+*.jks
+*.p12
+signing.properties
