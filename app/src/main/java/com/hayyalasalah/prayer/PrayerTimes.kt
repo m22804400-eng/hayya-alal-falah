@@ -66,6 +66,16 @@ object PrayerTimes {
                 sunAngleTime(jd, p[5], ishaAngle, lat, ccw = false),
             )
         }
+        // البلاد الشمالية (b3): لما الشمس ماتنزلش كفاية، الفجر والعشاء مالهمش وقت بالزاوية.
+        // القاعدة المعروفة «حسب الزاوية»: أقصى فرق = (الزاوية ÷ 60) من الليل. في مصر والخليج الفرق
+        // الحقيقي أصغر بكتير فمفيش أي تغيير.
+        val night = 24 - fixHour(t[4] - t[1])
+        val fajrMax = fajrAngle / 60.0 * night
+        if (fixHour(t[1] - t[0]) > fajrMax) t[0] = t[1] - fajrMax
+        if (ishaMinutes == null) {
+            val ishaMax = ishaAngle / 60.0 * night
+            if (fixHour(t[5] - t[4]) > ishaMax) t[5] = t[4] + ishaMax
+        }
         if (ishaMinutes != null) t[5] = t[4] + ishaMinutes / 60.0
         val adjusted = t.map { it + tz - lng / 15.0 }
         return Prayer.entries.mapIndexed { i, pr -> pr to toZoned(date, adjusted[i], zone) }.toMap()
@@ -140,4 +150,27 @@ enum class Method(val label: String, val detail: String, val fajr: Double, val i
     DUBAI("دبي", "الفجر 18.2° — العشاء 18.2°", 18.2, 18.2),
     KUWAIT("الكويت", "الفجر 18° — العشاء 17.5°", 18.0, 17.5),
     QATAR("قطر", "الفجر 18° — العشاء بعد المغرب بـ 90 دقيقة", 18.0, 0.0, 90),
+    TURKEY("تركيا (ديانت)", "الفجر 18° — العشاء 17°", 18.0, 17.0),
+    FRANCE("فرنسا (اتحاد المنظمات الإسلامية)", "الفجر 12° — العشاء 12°", 12.0, 12.0),
+    SINGAPORE("سنغافورة وماليزيا وإندونيسيا", "الفجر 20° — العشاء 18°", 20.0, 18.0);
+
+    companion object {
+        /** طريقة الحساب المعتادة في البلد ده، من الإحداثيات بس (من غير إنترنت). */
+        fun suggest(lat: Double, lng: Double): Method {
+            fun box(la1: Double, la2: Double, lo1: Double, lo2: Double) = lat in la1..la2 && lng in lo1..lo2
+            return when {
+                box(22.0, 31.7, 24.7, 35.0) -> EGYPT
+                box(24.4, 26.2, 50.7, 51.7) -> QATAR
+                box(28.5, 30.1, 46.5, 48.5) -> KUWAIT
+                box(22.5, 26.5, 51.5, 56.5) -> DUBAI
+                box(16.0, 32.2, 34.5, 55.7) -> UMM_AL_QURA
+                box(35.8, 42.2, 25.6, 44.9) -> TURKEY
+                box(42.3, 51.2, -5.2, 8.3) -> FRANCE
+                box(-11.0, 7.5, 95.0, 141.0) -> SINGAPORE
+                box(5.0, 37.1, 60.8, 92.7) -> KARACHI
+                box(14.0, 72.0, -170.0, -50.0) -> ISNA
+                else -> MWL
+            }
+        }
+    }
 }

@@ -168,7 +168,7 @@ class AdhanService : Service() {
             else "حان الآن موعد صلاة ${prayer.label}"
             return NotificationCompat.Builder(c, if (quiet) CH_QUIET else CH_ADHAN)
                 .setSmallIcon(R.drawable.ic_notif)
-                .setContentTitle("حيّ على الفلاح — ${prayer.label}")
+                .setContentTitle("حيّ على الصلاة — ${prayer.label}")
                 .setContentText(text)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(open)

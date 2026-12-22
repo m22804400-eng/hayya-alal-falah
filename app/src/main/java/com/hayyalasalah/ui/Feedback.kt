@@ -19,7 +19,7 @@ object Feedback {
         val body = "\n\n\n—\nنسخة التطبيق: $version\nأندرويد: ${Build.VERSION.RELEASE}\n(تقدر تمسح السطرين دول لو حابب)"
         val i = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
             putExtra(Intent.EXTRA_EMAIL, arrayOf(EMAIL))
-            putExtra(Intent.EXTRA_SUBJECT, "اقتراح لتطبيق حيّ على الفلاح")
+            putExtra(Intent.EXTRA_SUBJECT, "اقتراح لتطبيق حيّ على الصلاة")
             putExtra(Intent.EXTRA_TEXT, body)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }

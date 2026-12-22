@@ -250,7 +250,7 @@ fun QuranReader(startPage: Int, mark: Int?, back: () -> Unit) {
             }
         }
         HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { idx ->
-            MushafImage(idx + 1, ink)
+            MushafImage(idx + 1, ink, q)
         }
         Text(arDigits(pager.currentPage + 1), Modifier.fillMaxWidth().padding(vertical = 4.dp), textAlign = TextAlign.Center, color = ink.copy(alpha = 0.7f), fontSize = 14.sp)
     }
@@ -263,23 +263,58 @@ private fun SmallBtn(t: String, onClick: () -> Unit) {
     }
 }
 
-/** صفحة المصحف كصورة زي المطبوع (604 صفحة جوه البرنامج)، والكلام بيتلوّن بلون [ink]. */
+/**
+ * صفحة المصحف كصورة زي المطبوع (604 صفحة جوه البرنامج)، والكلام بيتلوّن بلون [ink].
+ * الصور PNG رمادي + شفافية 8-bit (صيغة بيفتحها أي أندرويد). بنجرب ImageDecoder الأول
+ * (أندرويد 9+) وبعدين BitmapFactory، ولو الاتنين فشلوا على تليفون معيّن بيظهر نص الصفحة
+ * بالرسم العثماني بدل ما الصفحة تفضل فاضية.
+ */
 @Composable
-private fun MushafImage(page: Int, ink: Color) {
+private fun MushafImage(page: Int, ink: Color, q: QuranData) {
     val c = LocalContext.current
-    val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, page) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            runCatching {
-                c.assets.open("mushaf/p%03d.png".format(page)).use { android.graphics.BitmapFactory.decodeStream(it) }?.asImageBitmap()
-            }.getOrNull()
-        }
+    val state by produceState<Any?>(Unit, page) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { loadMushafPage(c, page) } ?: false
     }
     Box(Modifier.fillMaxSize().padding(horizontal = 6.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-        bmp?.let {
-            androidx.compose.foundation.Image(
-                it, "صفحة $page", Modifier.fillMaxSize(),
+        when (val v = state) {
+            is androidx.compose.ui.graphics.ImageBitmap -> androidx.compose.foundation.Image(
+                v, "صفحة $page", Modifier.fillMaxSize(),
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(ink, androidx.compose.ui.graphics.BlendMode.SrcIn),
+            )
+            false -> MushafText(page, ink, q)
+            else -> Unit
+        }
+    }
+}
+
+internal fun loadMushafPage(c: android.content.Context, page: Int): androidx.compose.ui.graphics.ImageBitmap? {
+    val name = "mushaf/p%03d.png".format(page)
+    if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
+        val src = android.graphics.ImageDecoder.createSource(c.assets, name)
+        return android.graphics.ImageDecoder.decodeBitmap(src) { d, _, _ ->
+            d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+        }.asImageBitmap()
+    }
+    return runCatching {
+        val o = android.graphics.BitmapFactory.Options().apply {
+            inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+            inScaled = false
+        }
+        c.assets.open(name).use { android.graphics.BitmapFactory.decodeStream(it, null, o) }?.asImageBitmap()
+    }.getOrNull()
+}
+
+/** احتياطي: نص آيات الصفحة بالرسم العثماني لو الصورة ماتفتحتش. */
+@Composable
+private fun MushafText(page: Int, ink: Color, q: QuranData) {
+    val range = q.pageRange(page)
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
+        item {
+            Text(
+                range.joinToString(" ") { g -> q.text[g] + " ﴿" + arDigits(q.ayaOf(g)) + "﴾" },
+                fontFamily = AmiriQuran, fontSize = 22.sp, lineHeight = 44.sp, color = ink,
+                textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
             )
         }
     }

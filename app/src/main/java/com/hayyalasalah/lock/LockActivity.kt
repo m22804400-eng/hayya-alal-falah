@@ -225,7 +225,7 @@ class LockActivity : ComponentActivity() {
             Column(Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(if (lock.trial) "تجربة القفل" else "صلاة ${lock.prayer.label}", color = fg.copy(alpha = 0.7f), fontSize = 18.sp)
                 Spacer(Modifier.height(8.dp))
-                Text("حيّ على الفلاح", color = Hayya.Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
+                Text("حيّ على الصلاة", color = Hayya.Gold, fontSize = 42.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.height(14.dp))
                 Text("﴿ إِنَّ الصَّلَاةَ كَانَتْ عَلَى الْمُؤْمِنِينَ كِتَابًا مَّوْقُوتًا ﴾", color = fg, fontSize = 19.sp, textAlign = TextAlign.Center, lineHeight = 32.sp)
                 Spacer(Modifier.weight(1f))

@@ -10,7 +10,38 @@ permissions:
   contents: write
 
 jobs:
+  # b3: صفحات المصحف لازم تتفتح على إصدارات أندرويد مختلفة قبل ما أي نسخة تتنشر
+  devices:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 30, 35]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Mushaf pages on Android API ${{ matrix.api }}
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          arch: x86_64
+          target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          script: chmod +x gradlew && ./gradlew --no-daemon connectedDebugAndroidTest
+
   build:
+    needs: devices
     runs-on: ubuntu-latest
     env:
       HAS_KEY: ${{ secrets.KEYSTORE_BASE64 != '' }}
@@ -92,4 +123,4 @@ jobs:
               'notes': notes,
           }, open('version.json', 'w', encoding='utf-8'), ensure_ascii=False)
           PY
-          gh release create "$TAG" "$APK" version.json --latest --title "حيّ على الفلاح — نسخة ${VERSION_CODE}" --notes-file docs/update-notes.txt
+          gh release create "$TAG" "$APK" version.json --latest --title "حيّ على الصلاة — نسخة ${VERSION_CODE}" --notes-file docs/update-notes.txt

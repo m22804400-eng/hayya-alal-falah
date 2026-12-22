@@ -146,12 +146,11 @@ private fun App(openReq: MutableState<String?>) {
             }
         }
         Box(Modifier.fillMaxSize().background(pal.bg)) {
-            // صورة الوالد في خلفية كل الصفحات، وفوقها طبقة خفيفة عشان الكلام يتقري
-            androidx.compose.foundation.Image(
-                androidx.compose.ui.res.painterResource(com.hayyalasalah.R.drawable.father_bg), null, Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            )
-            Box(Modifier.fillMaxSize().background(pal.bg.copy(alpha = if (pal.dark) 0.80f else 0.74f)))
+            // صور الوالد في الخلفية (b3): الكعبة في الرئيسية والمواعيد، وباب الحرم في القرآن والمزيد
+            // والإعدادات. بعرض الشاشة من غير قص (الصور الأصلية صغيرة)، وأطرافها بتدوب في لون الخلفية،
+            // وفوقها تظليل 35% بس عشان تبان.
+            BackgroundPhoto(if (page == null && (tab == Tab.HOME || tab == Tab.TIMES)) com.hayyalasalah.R.drawable.bg_kaaba else com.hayyalasalah.R.drawable.bg_haram, pal.bg)
+            Box(Modifier.fillMaxSize().background(pal.bg.copy(alpha = 0.35f)))
             when (page) {
                 Page.SETTINGS -> SettingsPage(prefs, refresh, onTheme = { themeMode = it }, changed = { refresh++ }, go = { page = it }, back = { page = null })
                 Page.PERMISSIONS -> PermissionsPage(tick) {
@@ -353,8 +352,8 @@ private fun AboutPage(back: () -> Unit) {
     val version = remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).versionName }.getOrNull() ?: "" }
     SubPage("عن التطبيق", back) {
         HCard {
-            Text("حيّ على الفلاح", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = pal.primary)
-            Text("«حيّ على الفلاح» صدقة جارية لوجه الله تعالى. مجاني بالكامل، بلا إعلانات ولا اشتراكات، ولا يجمع أي بيانات.", fontSize = 16.sp, lineHeight = 26.sp)
+            Text("حيّ على الصلاة", fontWeight = FontWeight.Bold, fontSize = 20.sp, color = pal.primary)
+            Text("«حيّ على الصلاة» صدقة جارية لوجه الله تعالى. مجاني بالكامل، بلا إعلانات ولا اشتراكات، ولا يجمع أي بيانات.", fontSize = 16.sp, lineHeight = 26.sp)
         }
         HCard(bg = Hayya.EmeraldDeep) {
             Text("إن نفعك التطبيق، فلا تنسَ والدي الحاج عبدالمنعم حسين عبدالوهاب من دعائك بالرحمة والمغفرة.",
@@ -672,6 +671,12 @@ private fun locate(c: Context, prefs: Prefs, done: () -> Unit) {
         if (l != null) {
             prefs.lat = l.latitude; prefs.lng = l.longitude
             prefs.cityName = "موقعي (%.2f، %.2f)".format(java.util.Locale.US, l.latitude, l.longitude)
+            // b3: طريقة الحساب المعتادة في البلد اللي هو فيه (تقدر تغيّرها من «طريقة الحساب»)
+            val m = com.hayyalasalah.prayer.Method.suggest(l.latitude, l.longitude)
+            if (m != prefs.method) {
+                prefs.method = m
+                android.widget.Toast.makeText(c, "طريقة الحساب اتظبطت على «${m.label}» حسب مكانك — تقدر تغيّرها من الإعدادات", android.widget.Toast.LENGTH_LONG).show()
+            }
             done()
         } else android.widget.Toast.makeText(c, "مقدرتش أحدد الموقع — شغّل الـ GPS أو اختار مدينة", android.widget.Toast.LENGTH_LONG).show()
     }
@@ -714,7 +719,7 @@ private fun perms(c: Context): List<Perm> {
     val pm = c.getSystemService(PowerManager::class.java)
     list += Perm(
         "البطارية من غير قيود",
-        "عشان الموبايل مايقفلش التطبيق في الخلفية. في Honor كمان: الإعدادات ← البطارية ← تشغيل التطبيقات ← حيّ على الفلاح ← اقفل «الإدارة التلقائية» وفعّل التلاتة.",
+        "عشان الموبايل مايقفلش التطبيق في الخلفية. في Honor كمان: الإعدادات ← البطارية ← تشغيل التطبيقات ← حيّ على الصلاة ← اقفل «الإدارة التلقائية» وفعّل التلاتة.",
         pm.isIgnoringBatteryOptimizations(c.packageName),
     ) { it.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
     return list
@@ -938,6 +943,25 @@ private fun lockStep(c: Context, prefs: Prefs, value: Int, d: Int, lo: Int, hi: 
 const val ADHAN_SOURCE = "الأذان الجاهز: «Adhan Recordings from Doha, Qatar» على archive.org (تسجيلات 2013–2014)، وعليها علامة Public Domain Mark 1.0 (ملكية عامة). اسم المؤذن مش مكتوب في المصدر. الملف اتضغط عشان المساحة بس، من غير أي تعديل في الأذان."
 
 
+@Composable
+private fun BackgroundPhoto(res: Int, bg: Color) {
+    val painter = androidx.compose.ui.res.painterResource(res)
+    val ratio = painter.intrinsicSize.let { if (it.width > 0f && it.height > 0f) it.width / it.height else 0.75f }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(Modifier.fillMaxWidth().aspectRatio(ratio)) {
+            androidx.compose.foundation.Image(
+                painter, null, Modifier.fillMaxSize(),
+                contentScale = androidx.compose.ui.layout.ContentScale.FillWidth,
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.verticalGradient(0f to bg, 0.14f to Color.Transparent, 0.86f to Color.Transparent, 1f to bg),
+                ),
+            )
+        }
+    }
+}
+
 /** صفحة الترحيب: صدقة جارية — بتظهر مرة واحدة بس، وصورة الوالد واضحة في النص. الدعاء: صحيح مسلم (963). */
 @Composable
 private fun WelcomePage(onStart: () -> Unit) {
@@ -973,7 +997,7 @@ private fun WelcomePage(onStart: () -> Unit) {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text("حيّ على الفلاح", color = Hayya.GoldLight, fontSize = 30.sp, fontWeight = FontWeight.Black)
+                    Text("حيّ على الصلاة", color = Hayya.GoldLight, fontSize = 30.sp, fontWeight = FontWeight.Black)
                     Text("مجاني لوجه الله · بدون إعلانات", color = Hayya.Cream, fontSize = 13.sp)
                 }
             }
