@@ -2,7 +2,10 @@ name: Check (no release)
 
 on:
   push:
-    branches-ignore: [main]
+    branches-ignore: [main, 'shots-*']
+
+permissions:
+  contents: write
 
 jobs:
   unit:
@@ -58,3 +61,12 @@ jobs:
           path: shots/
           if-no-files-found: ignore
 
+      - name: Publish screens to a branch (for review)
+        if: always() && matrix.api == 35
+        run: |
+          ls shots/*/ shots/ || true
+          mkdir -p /tmp/s && find shots -name '*.png' -exec cp {} /tmp/s/ \; || true
+          [ -n "$(ls /tmp/s)" ] || exit 0
+          cd /tmp/s && git init -q -b "shots-${GITHUB_REF_NAME}" && git add -A
+          git -c user.name=ci -c user.email=ci@local commit -qm "screens ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:shots-${GITHUB_REF_NAME}"
