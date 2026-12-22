@@ -62,7 +62,7 @@ class ScreensTest {
         listOf(
             Triple("times", R.drawable.bg_haram, 0.25f),
             Triple("quran", R.drawable.bg_kaaba, 0f),
-            Triple("more", R.drawable.bg_face, -0.45f),
+            Triple("more", R.drawable.bg_face, -0.75f),
         ).forEachIndexed { i, (name, res, focus) ->
             if (i == 0) {
                 var cur by androidx.compose.runtime.mutableStateOf(Triple(name, res, focus))

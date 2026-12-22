@@ -443,15 +443,15 @@ private fun AutoScrollBar(playing: Boolean, speed: Int, onPlay: () -> Unit, onSp
             } else Text("▶", color = Color.White, fontSize = 20.sp)
         }
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-            Text(if (playing) "بيتحرك لوحده" else "تمرير تلقائي", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
-            Text(if (playing) "المس الشاشة يقف" else "دوس ▶ يبدأ", color = Hayya.GoldLight, fontSize = 11.sp, maxLines = 1)
+            Text(if (playing) "بيتحرك لوحده" else "تمرير تلقائي", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, lineHeight = 16.sp)
+            Text(if (playing) "المس الشاشة يقف" else "دوس ▶ يبدأ", color = Hayya.GoldLight, fontSize = 11.sp, lineHeight = 14.sp)
         }
         listOf("بطيء", "وسط", "سريع").forEachIndexed { i, t ->
             Text(
                 t,
-                Modifier.padding(start = 4.dp).clip(RoundedCornerShape(16.dp))
+                Modifier.padding(start = 3.dp).clip(RoundedCornerShape(16.dp))
                     .background(if (i == speed) Hayya.Gold else Color.White.copy(alpha = 0.12f))
-                    .clickable { onSpeed(i) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                    .clickable { onSpeed(i) }.padding(horizontal = 8.dp, vertical = 6.dp),
                 color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             )
         }

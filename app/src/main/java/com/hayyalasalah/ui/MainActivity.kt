@@ -303,7 +303,7 @@ private fun TimesScreen(prefs: Prefs) {
 @Composable
 private fun MoreScreen(go: (Page) -> Unit, azkar: () -> Unit) {
     val c = LocalContext.current
-    SubPage("المزيد", null, hero = com.hayyalasalah.R.drawable.bg_face, heroFocus = -0.45f) {
+    SubPage("المزيد", null, hero = com.hayyalasalah.R.drawable.bg_face, heroFocus = -0.75f) {
         HCard {
             LinkRow("الأذكار والأدعية", "الصباح والمساء، وبعد الصلاة، والنوم، وأدعية") { azkar() }
             LinkRow("السبحة", "عدّاد بالضغط") { go(Page.SABHA) }
