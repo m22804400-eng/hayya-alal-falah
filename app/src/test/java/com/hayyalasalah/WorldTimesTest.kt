@@ -44,6 +44,6 @@ class WorldTimesTest {
         val z = ZoneId.of("Africa/Cairo")
         val t = PrayerTimes.forDate(LocalDate.of(2026, 6, 21), 30.0444, 31.2357, z)
         val beforeSunrise = Duration.between(t.getValue(Prayer.FAJR), t.getValue(Prayer.SUNRISE)).toMinutes()
-        assertTrue("الفجر في القاهرة قبل الشروق بحوالي ساعة ونص: $beforeSunrise", beforeSunrise in 80..105)
+        assertTrue("الفجر في القاهرة قبل الشروق بحوالي ساعة و45 دقيقة: $beforeSunrise", beforeSunrise in 95..115)
     }
 }
