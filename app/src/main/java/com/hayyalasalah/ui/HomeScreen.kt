@@ -69,6 +69,7 @@ fun HomeScreen(prefs: Prefs, tick: Int, refresh: Int, onSettings: () -> Unit, on
                 Text("الساعة ${timeFmt.format(next.at)} — ${prefs.cityName}", color = Hayya.GoldLight, fontSize = 16.sp)
             }
         }
+        HeroPhoto(com.hayyalasalah.R.drawable.bg_kaaba)
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             com.hayyalasalah.update.UpdateCard(alwaysShow = false)
             if (missing.isNotEmpty()) HCard(bg = Color(0xFFF6E7CF)) {

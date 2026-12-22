@@ -38,7 +38,16 @@ jobs:
           target: ${{ matrix.api >= 30 && 'google_apis' || 'default' }}
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: chmod +x gradlew && ./gradlew --no-daemon connectedDebugAndroidTest
+          script: |
+            chmod +x gradlew && ./gradlew --no-daemon connectedDebugAndroidTest
+            mkdir -p shots && adb pull /sdcard/Download/ shots/ || true
+      - name: Screens
+        if: always() && matrix.api == 35
+        uses: actions/upload-artifact@v4
+        with:
+          name: screens
+          path: shots/
+          if-no-files-found: ignore
 
   build:
     needs: devices

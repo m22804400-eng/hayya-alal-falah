@@ -10,6 +10,9 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -66,7 +69,7 @@ fun QuranHome(open: (page: Int, mark: Int?) -> Unit, onSearch: () -> Unit) {
     val q = rememberQuran()
     var r by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf(Index.SURAS) }
-    SubPage("القرآن الكريم", null) {
+    SubPage("القرآن الكريم", null, hero = com.hayyalasalah.R.drawable.bg_kaaba) {
         if (q == null) { Note("بيفتح المصحف..."); return@SubPage }
         val rr = r
         // كمّل
@@ -229,6 +232,7 @@ fun QuranReader(startPage: Int, mark: Int?, back: () -> Unit) {
     val view = LocalView.current
     DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }
     if (q == null) { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("بيفتح المصحف...") }; return }
+    if (qp.mode == QuranPrefs.TEXT) { QuranTextReader(q, qp, startPage, mark, back); return }
 
     val pager = rememberPagerState(initialPage = (startPage - 1).coerceIn(0, q.pageCount - 1)) { q.pageCount }
     LaunchedEffect(pager.currentPage) { qp.lastPage = pager.currentPage + 1 }
@@ -257,15 +261,15 @@ fun QuranReader(startPage: Int, mark: Int?, back: () -> Unit) {
 }
 
 @Composable
-private fun SmallBtn(t: String, onClick: () -> Unit) {
+private fun SmallBtn(t: String, size: Int = 14, onClick: () -> Unit) {
     Box(Modifier.size(38.dp).clip(CircleShape).background(Hayya.Paper.copy(alpha = 0.95f)).clickable(onClick = onClick), contentAlignment = Alignment.Center) {
-        Text(t, color = Hayya.Emerald, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(t, color = Hayya.Emerald, fontWeight = FontWeight.Bold, fontSize = size.sp)
     }
 }
 
 /**
  * صفحة المصحف كصورة زي المطبوع (604 صفحة جوه البرنامج)، والكلام بيتلوّن بلون [ink].
- * الصور PNG رمادي + شفافية 8-bit (صيغة بيفتحها أي أندرويد). بنجرب ImageDecoder الأول
+ * الصور WebP من غير فقد (شفافية 8-bit، صيغة أندرويد بيفتحها من أول إصدار). بنجرب ImageDecoder الأول
  * (أندرويد 9+) وبعدين BitmapFactory، ولو الاتنين فشلوا على تليفون معيّن بيظهر نص الصفحة
  * بالرسم العثماني بدل ما الصفحة تفضل فاضية.
  */
@@ -289,7 +293,7 @@ private fun MushafImage(page: Int, ink: Color, q: QuranData) {
 }
 
 internal fun loadMushafPage(c: android.content.Context, page: Int): androidx.compose.ui.graphics.ImageBitmap? {
-    val name = "mushaf/p%03d.png".format(page)
+    val name = "mushaf/p%03d.webp".format(page)
     if (android.os.Build.VERSION.SDK_INT >= 28) runCatching {
         val src = android.graphics.ImageDecoder.createSource(c.assets, name)
         return android.graphics.ImageDecoder.decodeBitmap(src) { d, _, _ ->
@@ -312,9 +316,143 @@ private fun MushafText(page: Int, ink: Color, q: QuranData) {
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(12.dp)) {
         item {
             Text(
-                range.joinToString(" ") { g -> q.text[g] + " ﴿" + arDigits(q.ayaOf(g)) + "﴾" },
+                range.joinToString(" ") { g -> joinMarks(q.text[g]) + " ﴿" + arDigits(q.ayaOf(g)) + "﴾" },
                 fontFamily = AmiriQuran, fontSize = 22.sp, lineHeight = 44.sp, color = ink,
                 textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+// ===================== خط كبير (ملحوظة 6 و7) =====================
+
+/**
+ * المصحف بخط كبير: الآيات سطور ورا بعض من فوق لتحت، بحجم بيتغير من «أ» الصغيرة والكبيرة.
+ * التمرير التلقائي بيطلّع الكلام لفوق لوحده بـ3 سرعات، وأول لمسة للشاشة بتوقفه.
+ */
+@Composable
+private fun QuranTextReader(q: QuranData, qp: QuranPrefs, startPage: Int, mark: Int?, back: () -> Unit) {
+    val c = LocalContext.current
+    val pal = LocalPalette.current
+    val blocks = remember(q) { q.textBlocks() }
+    val start = remember(blocks) {
+        mark?.let { m -> blocks.indexOfFirst { it is TextBlock.Ayat && m in it.from..it.to } }?.takeIf { it >= 0 }
+            ?: blocks.indexOfFirst { it.page == startPage }.coerceAtLeast(0)
+    }
+    val list = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = start)
+    var fs by remember { mutableIntStateOf(qp.fontSize) }
+    var speed by remember { mutableIntStateOf(qp.scrollSpeed) }
+    var playing by remember { mutableStateOf(false) }
+    val cur = blocks[list.firstVisibleItemIndex.coerceIn(0, blocks.size - 1)]
+    val curFirst = when (cur) { is TextBlock.Ayat -> cur.from; is TextBlock.Title -> cur.sura.start }
+    LaunchedEffect(cur.page) { qp.lastPage = cur.page }
+    val paper = if (pal.dark) Color(0xFF2A2924) else Color(0xFFADAB9F)
+    val ink = if (pal.dark) Color(0xFFD6D1C4) else Color(0xFF151515)
+    val density = androidx.compose.ui.platform.LocalDensity.current
+
+    LaunchedEffect(playing, speed) {
+        if (!playing) return@LaunchedEffect
+        // سرعة الطلوع: بطيء / وسط / سريع (dp في الثانية)
+        val perSec = with(density) { listOf(8, 14, 22)[speed].dp.toPx() }
+        list.scroll {
+            var last = androidx.compose.runtime.withFrameNanos { it }
+            while (list.canScrollForward) {
+                val now = androidx.compose.runtime.withFrameNanos { it }
+                scrollBy(perSec * (now - last) / 1_000_000_000f)
+                last = now
+            }
+        }
+        playing = false
+    }
+
+    Column(Modifier.fillMaxSize().background(paper).statusBarsPadding().navigationBarsPadding()) {
+        Row(Modifier.fillMaxWidth().background(Hayya.EmeraldDeep).padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            RoundGlyphButton(Glyph.BACK, Modifier.clickable(onClick = back))
+            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                Text("سورة ${q.suraOf(curFirst).name}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp, maxLines = 1)
+                Text("الجزء ${arDigits(q.juzOf(curFirst))} · صفحة ${arDigits(cur.page)}", color = Hayya.GoldLight, fontSize = 12.sp)
+            }
+            SmallBtn("أ", 12) { fs = (fs - 2).coerceAtLeast(QuranPrefs.MIN_FONT); qp.fontSize = fs }
+            Spacer(Modifier.width(6.dp))
+            SmallBtn("أ", 19) { fs = (fs + 2).coerceAtMost(QuranPrefs.MAX_FONT); qp.fontSize = fs }
+            Spacer(Modifier.width(6.dp))
+            SmallBtn("🔖") {
+                qp.lastAyah = curFirst
+                Toast.makeText(c, "اتحفظ المكان ده، و«كمّل» هيفتح هنا", Toast.LENGTH_SHORT).show()
+            }
+        }
+        Box(
+            Modifier.weight(1f).fillMaxWidth().pointerInput(Unit) {
+                // أي لمسة للشاشة بتوقف التمرير التلقائي (والسحب بالإيد شغال عادي)
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    playing = false
+                }
+            },
+        ) {
+            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                items(blocks.size) { i ->
+                    when (val b = blocks[i]) {
+                        is TextBlock.Title -> SuraTitle(b, fs, ink)
+                        is TextBlock.Ayat -> Text(
+                            buildAnnotatedString {
+                                for (g in b.from..b.to) {
+                                    if (g == mark) withStyle(SpanStyle(background = Hayya.Gold.copy(alpha = 0.35f))) { append(q.displayText(g)) }
+                                    else append(q.displayText(g))
+                                    append(" ﴿" + arDigits(q.ayaOf(g)) + "﴾ ")
+                                }
+                            },
+                            fontFamily = AmiriQuran, fontSize = fs.sp, lineHeight = (fs * 1.9f).sp, color = ink,
+                            textAlign = TextAlign.Justify, modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                        )
+                    }
+                }
+            }
+        }
+        AutoScrollBar(playing, speed, onPlay = { playing = !playing }, onSpeed = { speed = it; qp.scrollSpeed = it })
+    }
+}
+
+@Composable
+private fun SuraTitle(b: TextBlock.Title, fs: Int, ink: Color) {
+    Column(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(
+            "سورة ${b.sura.name}",
+            Modifier.fillMaxWidth().border(1.5.dp, Hayya.Gold, RoundedCornerShape(14.dp)).padding(vertical = 6.dp),
+            fontFamily = AmiriQuran, fontSize = (fs + 2).sp, color = ink, textAlign = TextAlign.Center,
+        )
+        b.bismillah?.let {
+            Text(it, Modifier.padding(top = 8.dp), fontFamily = AmiriQuran, fontSize = fs.sp, lineHeight = (fs * 1.9f).sp, color = ink, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun AutoScrollBar(playing: Boolean, speed: Int, onPlay: () -> Unit, onSpeed: (Int) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).clip(RoundedCornerShape(26.dp))
+            .background(Hayya.EmeraldDeep).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(52.dp).clip(CircleShape).background(Hayya.Gold).clickable(onClick = onPlay),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (playing) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                repeat(2) { Box(Modifier.size(width = 5.dp, height = 20.dp).background(Color.White)) }
+            } else Text("▶", color = Color.White, fontSize = 20.sp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(if (playing) "بيتحرك لوحده" else "تمرير تلقائي", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1)
+            Text(if (playing) "المس الشاشة يقف" else "دوس ▶ يبدأ", color = Hayya.GoldLight, fontSize = 11.sp, maxLines = 1)
+        }
+        listOf("بطيء", "وسط", "سريع").forEachIndexed { i, t ->
+            Text(
+                t,
+                Modifier.padding(start = 4.dp).clip(RoundedCornerShape(16.dp))
+                    .background(if (i == speed) Hayya.Gold else Color.White.copy(alpha = 0.12f))
+                    .clickable { onSpeed(i) }.padding(horizontal = 10.dp, vertical = 6.dp),
+                color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
             )
         }
     }

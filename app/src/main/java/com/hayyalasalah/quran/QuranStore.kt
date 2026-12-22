@@ -36,9 +36,25 @@ class QuranPrefs(context: Context) {
     var lastAyah: Int
         get() = p.getInt("last_ayah", -1)
         set(v) = p.edit().putInt("last_ayah", v).apply()
+    /** حجم خط وضع «خط كبير» (ملحوظة 6). */
     var fontSize: Int
-        get() = p.getInt("font", 24)
-        set(v) = p.edit().putInt("font", v.coerceIn(18, 40)).apply()
+        get() = p.getInt("font", 28).coerceIn(MIN_FONT, MAX_FONT)
+        set(v) = p.edit().putInt("font", v.coerceIn(MIN_FONT, MAX_FONT)).apply()
+    /** شكل المصحف: [PAGES] صفحات زي المطبوع (يمين وشمال)، [TEXT] خط كبير (فوق وتحت + تمرير تلقائي). */
+    var mode: Int
+        get() = p.getInt("mode", PAGES)
+        set(v) = p.edit().putInt("mode", v).apply()
+    /** سرعة التمرير التلقائي: 0 بطيء، 1 وسط، 2 سريع. */
+    var scrollSpeed: Int
+        get() = p.getInt("scroll_speed", 1).coerceIn(0, 2)
+        set(v) = p.edit().putInt("scroll_speed", v.coerceIn(0, 2)).apply()
+
+    companion object {
+        const val PAGES = 0
+        const val TEXT = 1
+        const val MIN_FONT = 20
+        const val MAX_FONT = 44
+    }
 
     fun favSuras(): Set<Int> = p.getStringSet("fav_suras", emptySet())!!.mapNotNull { it.toIntOrNull() }.toSet()
     fun toggleFavSura(i: Int) = toggle("fav_suras", i)

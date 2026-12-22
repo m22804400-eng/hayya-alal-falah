@@ -91,4 +91,8 @@ dependencies {
     // b3: تجربة فتح صفحات المصحف على أكتر من إصدار أندرويد (محاكي في البناء)
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
+    // نسخة 5: صور للشاشات من المحاكي عشان نشوف الشكل قبل النشر
+    androidTestImplementation(platform(libs.compose.bom))
+    androidTestImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
 }

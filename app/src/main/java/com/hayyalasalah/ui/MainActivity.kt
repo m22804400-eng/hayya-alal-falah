@@ -146,11 +146,12 @@ private fun App(openReq: MutableState<String?>) {
             }
         }
         Box(Modifier.fillMaxSize().background(pal.bg)) {
-            // صور الوالد في الخلفية (b3): الكعبة في الرئيسية والمواعيد، وباب الحرم في القرآن والمزيد
-            // والإعدادات. بعرض الشاشة من غير قص (الصور الأصلية صغيرة)، وأطرافها بتدوب في لون الخلفية،
-            // وفوقها تظليل 35% بس عشان تبان.
-            BackgroundPhoto(if (page == null && (tab == Tab.HOME || tab == Tab.TIMES)) com.hayyalasalah.R.drawable.bg_kaaba else com.hayyalasalah.R.drawable.bg_haram, pal.bg)
-            Box(Modifier.fillMaxSize().background(pal.bg.copy(alpha = 0.35f)))
+            // صور الوالد: الرئيسية والقرآن الكعبة، المواعيد باب الحرم، المزيد صورته (فوق، صافية).
+            // نسخة 5: الصفحات الأربعة الرئيسية الصورة فيها صافية فوق (HeroPhoto). الصفحات الفرعية فاضلة بالخلفية القديمة.
+            if (page != null) {
+                BackgroundPhoto(com.hayyalasalah.R.drawable.bg_haram, pal.bg)
+                Box(Modifier.fillMaxSize().background(pal.bg.copy(alpha = 0.35f)))
+            }
             when (page) {
                 Page.SETTINGS -> SettingsPage(prefs, refresh, onTheme = { themeMode = it }, changed = { refresh++ }, go = { page = it }, back = { page = null })
                 Page.PERMISSIONS -> PermissionsPage(tick) {
@@ -238,7 +239,7 @@ private fun TimesScreen(prefs: Prefs) {
     val c = LocalContext.current
     val tracker = remember { com.hayyalasalah.track.Tracker(c) }
     var tr by remember { mutableIntStateOf(0) }
-    SubPage("المواعيد", null) {
+    SubPage("المواعيد", null, hero = com.hayyalasalah.R.drawable.bg_haram, heroFocus = 0.25f) {
         if (prefs.trackingOn) {
             val trr = tr
             val done = tracker.day(today)
@@ -302,7 +303,7 @@ private fun TimesScreen(prefs: Prefs) {
 @Composable
 private fun MoreScreen(go: (Page) -> Unit, azkar: () -> Unit) {
     val c = LocalContext.current
-    SubPage("المزيد", null) {
+    SubPage("المزيد", null, hero = com.hayyalasalah.R.drawable.bg_face, heroFocus = -0.45f) {
         HCard {
             LinkRow("الأذكار والأدعية", "الصباح والمساء، وبعد الصلاة، والنوم، وأدعية") { azkar() }
             LinkRow("السبحة", "عدّاد بالضغط") { go(Page.SABHA) }
@@ -360,7 +361,7 @@ private fun AboutPage(back: () -> Unit) {
                 color = Hayya.Cream, fontSize = 17.sp, lineHeight = 28.sp, fontWeight = FontWeight.SemiBold)
         }
         HCard {
-            Text("المطوّر: محمد عبد المنعم حسين عبد الوهاب", fontSize = 15.sp)
+            Text("المطوّر: محمد عبدالمنعم حبيب", fontSize = 15.sp)
             if (version.isNotEmpty()) Text("الإصدار $version", fontSize = 13.sp, color = pal.muted)
         }
         HCard(padding = 12.dp) {
@@ -606,6 +607,30 @@ private fun SettingsPage(prefs: Prefs, refresh: Int, onTheme: (Int) -> Unit, cha
             Chips(listOf(0, 1, 2), prefs.themeMode, { listOf("زي الموبايل", "فاتح", "ليلي")[it] }) { prefs.themeMode = it; onTheme(it); ch() }
             Text("التاريخ الهجري: ${Hijri.of(LocalDate.now(), prefs.hijriAdjust)}", color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
             Chips(listOf(-1, 0, 1), prefs.hijriAdjust, { when (it) { -1 -> "يوم ناقص"; 1 -> "يوم زيادة"; else -> "زي ما هو" } }) { prefs.hijriAdjust = it; ch() }
+        }
+        GroupCard("المصحف") {
+            // ملحوظة 6: شكل المصحف وحجم الخط
+            val qp = remember { com.hayyalasalah.quran.QuranPrefs(c) }
+            var qm by remember { mutableIntStateOf(qp.mode) }
+            var qf by remember { mutableIntStateOf(qp.fontSize) }
+            Text("شكل المصحف", color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+            Chips(listOf(com.hayyalasalah.quran.QuranPrefs.PAGES, com.hayyalasalah.quran.QuranPrefs.TEXT), qm, { if (it == com.hayyalasalah.quran.QuranPrefs.TEXT) "خط كبير" else "صفحات المصحف" }) { qp.mode = it; qm = it }
+            Note(
+                if (qm == com.hayyalasalah.quran.QuranPrefs.TEXT) "نص الآيات بحجم تختاره، بتقرا من فوق لتحت، وفيه تمرير تلقائي."
+                else "زي المصحف المطبوع، وبتقلّب الصفحات يمين وشمال.",
+            )
+            if (qm == com.hayyalasalah.quran.QuranPrefs.TEXT) {
+                Text("حجم الخط", color = pal.muted, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+                Slider(
+                    qf.toFloat(), { qf = Math.round(it); qp.fontSize = qf },
+                    valueRange = com.hayyalasalah.quran.QuranPrefs.MIN_FONT.toFloat()..com.hayyalasalah.quran.QuranPrefs.MAX_FONT.toFloat(),
+                    steps = (com.hayyalasalah.quran.QuranPrefs.MAX_FONT - com.hayyalasalah.quran.QuranPrefs.MIN_FONT) / 2 - 1,
+                )
+                Text(
+                    "بِسْمِ ٱللَّهِ ٱلرَّحْمَـٰنِ ٱلرَّحِيمِ", Modifier.fillMaxWidth(),
+                    fontFamily = AmiriQuran, fontSize = qf.sp, lineHeight = (qf * 1.9f).sp, textAlign = TextAlign.Center,
+                )
+            }
         }
         GroupCard("متابعة الصلوات") {
             ToggleRow("إظهار متابعة الصلوات", prefs.trackingOn, "في «المواعيد»، وكارت «أعمال اليوم» في الرئيسية، وسؤال «هل أتممت الصلاة؟» بعد الفتح") { prefs.trackingOn = it; ch() }
